@@ -1,0 +1,2 @@
+# NearAid
+Social Aid Platform
