@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Archivo", ui-sans-serif, sans-serif;
+
+  /* Board surface and ink */
+  --color-paper: #ecede7;
+  --color-board: #e4e6dd;
+  --color-card: #fcfcf8;
+  --color-ink: #141a17;
+  --color-ink-soft: #566159;
+  --color-line: #d2d5c9;
+
+  /* Print inks */
+  --color-pine: #14453b;
+  --color-pine-deep: #0b2b24;
+  --color-brick: #9e3a2b;
+  --color-indigo: #3a4a6b;
+  --color-marigold: #e9b23c;
+
+  /* Grey cardboard (loading skeletons) */
+  --color-board-gray: #d5d7cd;
+  --color-board-gray-deep: #b4b8aa;
+  --color-board-gray-line: #a6aa9c;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--color-marigold);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-pine);
+    outline-offset: 3px;
+  }
+}
+
+/* Shimmer across the skeleton cards */
+@keyframes board-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /*
+    line-clamp-* is still used, but recent Chromium ignores `display:-webkit-box`,
+    so we add a max-height fallback equal to the line count. The text is clipped
+    to three lines in every browser.
+  */
+  .clamp-desc {
+    line-height: 1.62;
+    max-height: calc(3 * 1.62em);
+  }
+
+  /*
+    Grey corrugated cardboard texture for loading skeletons.
+    The repeating lines underneath mimic the flutes of cardboard.
+  */
+  .cardboard {
+    background-color: var(--color-board-gray);
+    background-image:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(20, 26, 23, 0.06)),
+      repeating-linear-gradient(
+        0deg,
+        rgba(20, 26, 23, 0.055) 0 1px,
+        transparent 1px 7px
+      );
+  }
+
+  .cardboard-line {
+    background-color: var(--color-board-gray-deep);
+  }
+
+  .board-sweep {
+    animation: board-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .board-sweep {
+      animation: none;
+      display: none;
+    }
+  }
+}
