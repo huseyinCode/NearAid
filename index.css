@@ -1,0 +1,245 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Archivo", ui-sans-serif, sans-serif;
+
+  /* Board surface and ink */
+  --color-paper: #ecede7;
+  --color-board: #e4e6dd;
+  --color-card: #fcfcf8;
+  --color-ink: #141a17;
+  --color-ink-soft: #566159;
+  --color-line: #d2d5c9;
+
+  /* Print inks */
+  --color-pine: #14453b;
+  --color-pine-deep: #0b2b24;
+  --color-brick: #9e3a2b;
+  --color-indigo: #3a4a6b;
+  --color-marigold: #e9b23c;
+
+  /* Grey cardboard (loading skeletons) */
+  --color-board-gray: #d5d7cd;
+  --color-board-gray-deep: #b4b8aa;
+  --color-board-gray-line: #a6aa9c;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--color-marigold);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-pine);
+    outline-offset: 3px;
+  }
+}
+
+/* Shimmer across the skeleton cards */
+@keyframes board-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /*
+    line-clamp-* is still used, but recent Chromium ignores `display:-webkit-box`,
+    so we add a max-height fallback equal to the line count. The text is clipped
+    to three lines in every browser.
+  */
+  .clamp-desc {
+    line-height: 1.62;
+    max-height: calc(3 * 1.62em);
+  }
+
+  /*
+    Grey corrugated cardboard texture for loading skeletons.
+    The repeating lines underneath mimic the flutes of cardboard.
+  */
+  .cardboard {
+    background-color: var(--color-board-gray);
+    background-image:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(20, 26, 23, 0.06)),
+      repeating-linear-gradient(
+        0deg,
+        rgba(20, 26, 23, 0.055) 0 1px,
+        transparent 1px 7px
+      );
+  }
+
+  .cardboard-line {
+    background-color: var(--color-board-gray-deep);
+  }
+
+  .board-sweep {
+    animation: board-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .board-sweep {
+      animation: none;
+      display: none;
+    }
+  }
+
+.chatbot-container {
+  position: fixed;
+  bottom: 25px;
+  right: 25px;
+  z-index: 9999;
+}
+
+.chatbot-button {
+  position: fixed;
+  bottom: 25px;
+  right: 25px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background-color: #14453b;
+  color: white;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  z-index: 1000;
+}
+
+.chatbot-button:hover {
+  background-color: #0b2b24;
+}
+
+.chatbot-button:focus-visible {
+  outline: 3px solid orange;
+  outline-offset: 4px;
+}
+
+.chatbot-window {
+  width: 340px;
+  height: 450px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 5px 25px rgba(0, 0, 0, 0.2);
+  margin-bottom: 15px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.chatbot-header {
+  background: #14453b;
+  color: white;
+  padding: 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chatbot-header h3 {
+  margin: 0;
+}
+
+.chatbot-header button {
+  background: transparent;
+  border: none;
+  color: white;
+  cursor: pointer;
+}
+
+.chatbot-messages {
+  flex: 1;
+  padding: 15px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-message {
+  padding: 10px 12px;
+  border-radius: 10px;
+  max-width: 80%;
+  overflow-wrap: anywhere;
+}
+
+.chat-message.bot {
+  background: #e5eee9;
+  color: #18352e;
+  align-self: flex-start;
+}
+
+.chat-message.user {
+  background: #14453b;
+  color: white;
+  align-self: flex-end;
+}
+
+.chatbot-input {
+  display: flex;
+  padding: 10px;
+  gap: 8px;
+  border-top: 1px solid #ddd;
+}
+
+.chatbot-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.chatbot-input button {
+  background: #14453b;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.chatbot-input button:hover {
+  background: #0b2b24;
+}
+
+.chatbot-window button:focus-visible,
+.chatbot-input input:focus-visible {
+  outline: 3px solid orange;
+  outline-offset: 3px;
+}
+
+@media (max-width: 400px) {
+  .chatbot-window {
+    width: calc(100vw - 40px);
+    height: min(450px, 65vh);
+  }
+}
+
+
+
+}
