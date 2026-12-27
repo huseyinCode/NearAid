@@ -5,13 +5,23 @@ import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../lib/api'
 import { inputClass, labelClass, primaryButtonClass } from '../lib/campaignMeta'
 
-const DEMO_EMAIL = 'demo@nearaid.org'
-const DEMO_PASSWORD = 'demo1234'
+const DEMO_ACCOUNTS = [
+  { label: 'Organization', email: 'demo@nearaid.org', password: 'demo1234' },
+  { label: 'Admin', email: 'admin@nearaid.org', password: 'admin1234' },
+  { label: 'User', email: 'donor@nearaid.org', password: 'donor1234' },
+  { label: 'Recipient', email: 'recipient@nearaid.org', password: 'recipient1234' },
+] as const
 
 /** Only accepts in-site paths so the `next` parameter cannot be used for an open redirect. */
 function safeNext(raw: string | null): string {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/'
   return raw
+}
+
+/** Admins land on the review desk when they log in from the login page. */
+function landingFor(user: { role: string }, target: string): string {
+  if (user.role === 'admin' && target === '/') return '/admin'
+  return target
 }
 
 export function LoginPage() {
@@ -28,7 +38,7 @@ export function LoginPage() {
 
   // If already logged in, go to the target page or back to the board.
   useEffect(() => {
-    if (ready && user) navigate(target, { replace: true })
+    if (ready && user) navigate(landingFor(user, target), { replace: true })
   }, [ready, user, target, navigate])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -42,8 +52,8 @@ export function LoginPage() {
 
     setSubmitting(true)
     try {
-      await login(email, password)
-      navigate(target, { replace: true })
+      const loggedIn = await login(email, password)
+      navigate(landingFor(loggedIn, target), { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not log in. Please try again.')
     } finally {
@@ -51,9 +61,9 @@ export function LoginPage() {
     }
   }
 
-  function fillDemo() {
-    setEmail(DEMO_EMAIL)
-    setPassword(DEMO_PASSWORD)
+  function fillDemo(account: (typeof DEMO_ACCOUNTS)[number]) {
+    setEmail(account.email)
+    setPassword(account.password)
     setError(null)
   }
 
@@ -147,21 +157,33 @@ export function LoginPage() {
           </Link>
         </p>
 
-        {/* Demo account */}
+        {/* Demo accounts, one per role */}
         <div className="mt-10 max-w-md rounded-[3px] border border-dashed border-ink/25 bg-card px-5 py-4">
-          <p className="text-[13px] font-semibold text-ink">Demo account to try it out</p>
+          <p className="text-[13px] font-semibold text-ink">Demo accounts to try each role</p>
           <p className="mt-1 text-[12px] leading-[1.6] text-ink-soft">
-            Email: <span className="font-medium text-ink">{DEMO_EMAIL}</span>
-            <br />
-            Password: <span className="font-medium text-ink">{DEMO_PASSWORD}</span>
+            Pick a role, fill in its details, then press Log in.
           </p>
-          <button
-            type="button"
-            onClick={fillDemo}
-            className="mt-3 rounded-[2px] border border-ink/25 px-3 py-1.5 text-[12px] font-semibold text-ink transition-colors hover:border-pine hover:bg-pine hover:text-paper"
-          >
-            Fill in the form with demo details
-          </button>
+          <ul className="mt-3 space-y-2">
+            {DEMO_ACCOUNTS.map((account) => (
+              <li
+                key={account.email}
+                className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2 first:border-t-0 first:pt-0"
+              >
+                <span className="text-[12px] leading-[1.5] text-ink-soft">
+                  <span className="font-semibold text-ink">{account.label}</span>
+                  <br />
+                  {account.email} / {account.password}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => fillDemo(account)}
+                  className="rounded-[2px] border border-ink/25 px-3 py-1.5 text-[12px] font-semibold text-ink transition-colors hover:border-pine hover:bg-pine hover:text-paper"
+                >
+                  Fill {account.label}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -171,9 +193,9 @@ export function LoginPage() {
           right people depends on how you tell the story.
         </p>
         <ul className="list-disc space-y-2.5 border-t border-paper/20 pl-4 text-[13px] leading-[1.6] text-paper/80 marker:text-paper/40">
-          <li>Calls you publish appear on the board right away.</li>
+          <li>Organizations submit calls; an admin reviews each one before it goes on the board.</li>
           <li>The title and summary show how the card will look while you type.</li>
-          <li>We ask you to share a spending summary for every call.</li>
+          <li>Users pledge donations or volunteer time from each call's page.</li>
         </ul>
       </aside>
     </div>

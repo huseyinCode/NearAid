@@ -1,8 +1,21 @@
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import { ApiError, api } from '../lib/api'
 import { formatPublished } from '../lib/deadline'
-import { INK_BY_CATEGORY, primaryButtonClass } from '../lib/campaignMeta'
+import {
+  INK_BY_CATEGORY,
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from '../lib/campaignMeta'
+import {
+  CAMPAIGN_STATUS_LABELS,
+  ROLE_LABELS,
+  statusPillClass,
+} from '../lib/pledges'
 import type { Campaign, CampaignResponse } from '../types'
 
 type DetailState =
@@ -52,13 +65,25 @@ function DetailSkeleton() {
 
 export function CampaignDetailPage() {
   const { id } = useParams()
+  const { user } = useAuth()
   const [state, setState] = useState<DetailState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+
+  // Pledge form (User role) for an approved call
+  const [showForm, setShowForm] = useState(false)
+  const [amount, setAmount] = useState('')
+  const [message, setMessage] = useState('')
+  const [pledgeError, setPledgeError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const [pledged, setPledged] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     setState({ status: 'loading' })
+    setShowForm(false)
+    setAmount('')
+    setMessage('')
+    setPledgeError(null)
     setPledged(false)
 
     api<CampaignResponse>(`/api/campaigns/${encodeURIComponent(id ?? '')}`)
@@ -85,6 +110,41 @@ export function CampaignDetailPage() {
     }
   }, [id, attempt])
 
+  async function handlePledgeSubmit(event: FormEvent<HTMLFormElement>, campaign: Campaign) {
+    event.preventDefault()
+    setPledgeError(null)
+    const kind = campaign.badge.label === 'Volunteering' ? 'volunteer' : 'donation'
+
+    if (kind === 'donation') {
+      const parsed = Number(amount)
+      if (!amount.trim() || !Number.isFinite(parsed) || parsed <= 0) {
+        setPledgeError('Enter a donation amount greater than zero.')
+        return
+      }
+    }
+
+    setSubmitting(true)
+    try {
+      await api(`/api/campaigns/${campaign.id}/pledges`, {
+        method: 'POST',
+        body: {
+          amount: kind === 'donation' ? Number(amount) : null,
+          message: message.trim(),
+        },
+      })
+      setPledged(true)
+      setShowForm(false)
+      setAmount('')
+      setMessage('')
+    } catch (error) {
+      setPledgeError(
+        error instanceof ApiError ? error.message : 'Could not save your pledge. Please try again.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   if (state.status === 'loading') return <DetailSkeleton />
 
   if (state.status === 'not-found') {
@@ -94,8 +154,8 @@ export function CampaignDetailPage() {
           This call is not on the board.
         </p>
         <p className="mt-4 max-w-[46ch] text-[15px] leading-[1.7] text-ink-soft">
-          It may have been removed or was never published. You can browse the
-          current calls on the board instead.
+          It may have been removed, was never published, or is still waiting
+          for review. You can browse the current calls on the board instead.
         </p>
         <Link
           to="/#open-calls"
@@ -128,6 +188,9 @@ export function CampaignDetailPage() {
   const { campaign } = state
   const category = campaign.badge.label
   const paragraphs = campaign.details.split(/\n{2,}/).filter(Boolean)
+  const isOwner = user?.role === 'organization' && campaign.createdBy === user.id
+  const pledgeKind = category === 'Volunteering' ? 'volunteer' : 'donation'
+  const loginNext = `/login?next=${encodeURIComponent(`/open-call/${campaign.id}`)}`
 
   return (
     <article className="mx-auto max-w-6xl px-5 pb-4 pt-10 sm:px-8">
@@ -137,6 +200,44 @@ export function CampaignDetailPage() {
       >
         <span aria-hidden="true">←</span> All calls
       </Link>
+
+      {/* Owner / admin view of a call that is not on the public board yet */}
+      {campaign.status !== 'approved' && (
+        <div
+          role="status"
+          className={[
+            'mt-6 flex flex-col gap-3 rounded-[3px] border px-5 py-4 sm:flex-row sm:items-center sm:justify-between',
+            campaign.status === 'pending'
+              ? 'border-marigold/70 bg-marigold/10'
+              : 'border-brick/45 bg-brick/[0.06]',
+          ].join(' ')}
+        >
+          <div>
+            <span
+              className={`inline-flex rounded-[2px] border px-2 py-0.5 text-[10px] font-bold uppercase leading-none tracking-[0.12em] ${statusPillClass[campaign.status]}`}
+            >
+              {CAMPAIGN_STATUS_LABELS[campaign.status]}
+            </span>
+            <p className="mt-2 max-w-[62ch] text-[13px] leading-[1.65] text-ink">
+              {campaign.status === 'pending'
+                ? 'This call has been submitted and is waiting for an admin to review it. It is not visible on the public board until it is approved.'
+                : 'This call was rejected by an admin and is not on the public board.'}
+              {campaign.status === 'rejected' && campaign.reviewNote && (
+                <>
+                  {' '}
+                  <span className="font-medium">Note from the admin:</span> {campaign.reviewNote}
+                </>
+              )}
+            </p>
+          </div>
+          <Link
+            to={user?.role === 'admin' ? '/admin' : '/dashboard'}
+            className="shrink-0 self-start rounded-[2px] border border-ink/25 px-3 py-2 text-[12px] font-semibold text-ink transition-colors hover:border-pine hover:bg-pine hover:text-paper sm:self-auto"
+          >
+            {user?.role === 'admin' ? 'Open the admin desk' : 'Back to my calls'}
+          </Link>
+        </div>
+      )}
 
       <header className="mt-8 max-w-4xl">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -175,9 +276,9 @@ export function CampaignDetailPage() {
           )}
 
           <p className="mt-8 border-t border-line pt-5 text-[13px] leading-[1.65] text-ink-soft">
-            This call is run by {campaign.organization}. Organizations on the
-            board are verified; when the call closes, a spending summary is
-            shared on this page.
+            This call is run by {campaign.organization}. Every call is reviewed
+            by NearAid before it is pinned to the board; when the call closes, a
+            spending summary is shared on this page.
           </p>
         </div>
 
@@ -211,18 +312,160 @@ export function CampaignDetailPage() {
                 className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-paper"
                 aria-hidden="true"
               />
-              <button
-                type="button"
-                onClick={() => setPledged(true)}
-                className={`${primaryButtonClass} w-full py-3`}
-              >
-                {campaign.action.label}
-              </button>
-              <p role="status" aria-live="polite" className="mt-3 text-center text-[12px] leading-[1.6] text-ink-soft">
-                {pledged
-                  ? 'Thank you. In this demo the next step is not connected; in the real flow you would be sent to the organization’s own page.'
-                  : `In this demo, “${campaign.action.label}” is not connected to a live step yet.`}
-              </p>
+              {campaign.status !== 'approved' ? (
+                <p className="text-center text-[12px] leading-[1.6] text-ink-soft">
+                  {campaign.action.label === 'Volunteer' ? 'Volunteer sign-ups' : 'Donations'} open
+                  once the call is approved.
+                </p>
+              ) : !user ? (
+                <>
+                  <Link to={loginNext} className={`${primaryButtonClass} w-full py-3`}>
+                    Log in to {campaign.action.label.toLowerCase()}
+                  </Link>
+                  <p className="mt-3 text-center text-[12px] leading-[1.6] text-ink-soft">
+                    Use a User account to {pledgeKind === 'volunteer' ? 'sign up' : 'pledge a donation'}.
+                  </p>
+                </>
+              ) : user.role === 'user' ? (
+                pledged ? (
+                  <div role="status" aria-live="polite" className="text-center">
+                    <p className="text-[13px] font-semibold text-pine-deep">
+                      {pledgeKind === 'volunteer'
+                        ? 'Thank you — your volunteer sign-up is recorded.'
+                        : 'Thank you — your donation pledge is recorded.'}
+                    </p>
+                    <p className="mt-1.5 text-[12px] leading-[1.6] text-ink-soft">
+                      The organization will deliver the aid to a recipient. You
+                      can follow the status in your dashboard.
+                    </p>
+                    <Link
+                      to="/dashboard"
+                      className="mt-3 inline-flex rounded-[2px] border border-ink/25 px-3 py-1.5 text-[12px] font-semibold text-ink transition-colors hover:border-pine hover:bg-pine hover:text-paper"
+                    >
+                      View my pledges
+                    </Link>
+                  </div>
+                ) : !showForm ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowForm(true)}
+                      className={`${primaryButtonClass} w-full py-3`}
+                    >
+                      {campaign.action.label}
+                    </button>
+                    <p className="mt-3 text-center text-[12px] leading-[1.6] text-ink-soft">
+                      {pledgeKind === 'volunteer'
+                        ? 'Sign up to help with this call. Your name and email are shared with the organization.'
+                        : 'Record a donation pledge. The organization and an admin can see it and assign the aid to a recipient.'}
+                    </p>
+                  </>
+                ) : (
+                  <form onSubmit={(event) => handlePledgeSubmit(event, campaign)} noValidate>
+                    <p className="text-[13px] font-semibold text-ink">
+                      {pledgeKind === 'volunteer' ? 'Sign up to volunteer' : 'Make a donation pledge'}
+                    </p>
+
+                    {pledgeError && (
+                      <div
+                        role="alert"
+                        className="mt-3 border border-brick/45 bg-brick/[0.06] px-3 py-2 text-[12px] leading-[1.5] text-brick"
+                      >
+                        {pledgeError}
+                      </div>
+                    )}
+
+                    {pledgeKind === 'donation' && (
+                      <div className="mt-3">
+                        <label htmlFor="pledge-amount" className={labelClass}>
+                          Amount (₺)
+                        </label>
+                        <input
+                          id="pledge-amount"
+                          name="amount"
+                          type="number"
+                          inputMode="decimal"
+                          min="1"
+                          step="0.01"
+                          placeholder="e.g. 250"
+                          value={amount}
+                          onChange={(event) => setAmount(event.target.value)}
+                          className={inputClass}
+                        />
+                      </div>
+                    )}
+
+                    <div className="mt-3">
+                      <label htmlFor="pledge-message" className={labelClass}>
+                        Message{' '}
+                        <span className="font-normal text-ink-soft">(optional)</span>
+                      </label>
+                      <textarea
+                        id="pledge-message"
+                        name="message"
+                        rows={3}
+                        maxLength={500}
+                        placeholder={
+                          pledgeKind === 'volunteer'
+                            ? 'When can you help, and how would you like to support?'
+                            : 'Anything you want the organization to know?'
+                        }
+                        value={message}
+                        onChange={(event) => setMessage(event.target.value)}
+                        className={`${inputClass} resize-y leading-[1.6]`}
+                      />
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button type="submit" disabled={submitting} className={primaryButtonClass}>
+                        {submitting
+                          ? 'Saving…'
+                          : pledgeKind === 'volunteer'
+                            ? 'Sign up'
+                            : 'Pledge donation'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowForm(false)
+                          setPledgeError(null)
+                        }}
+                        disabled={submitting}
+                        className={secondaryButtonClass}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <p className="mt-3 text-[12px] leading-[1.6] text-ink-soft">
+                      This records a pledge in the platform; no payment is taken here.
+                    </p>
+                  </form>
+                )
+              ) : isOwner ? (
+                <>
+                  <Link to="/dashboard" className={`${primaryButtonClass} w-full py-3`}>
+                    Manage pledges
+                  </Link>
+                  <p className="mt-3 text-center text-[12px] leading-[1.6] text-ink-soft">
+                    This is your call. Pledges and recipient delivery are handled
+                    from your dashboard.
+                  </p>
+                </>
+              ) : user.role === 'admin' ? (
+                <>
+                  <Link to="/admin" className={`${primaryButtonClass} w-full py-3`}>
+                    Open the admin desk
+                  </Link>
+                  <p className="mt-3 text-center text-[12px] leading-[1.6] text-ink-soft">
+                    Admins review calls and can mark pledges delivered.
+                  </p>
+                </>
+              ) : (
+                <p className="text-center text-[12px] leading-[1.6] text-ink-soft">
+                  Only User accounts can {campaign.action.label.toLowerCase()}. You are signed in as
+                  a {ROLE_LABELS[user.role].toLowerCase()} account.
+                </p>
+              )}
             </div>
           </div>
         </aside>

@@ -3,6 +3,14 @@ export type CampaignCategory = 'Campaign' | 'Urgent Need' | 'Volunteering'
 /** Card ink; drives the colour of the category marker and the deadline stamp. */
 export type CardTone = 'pine' | 'brick' | 'indigo'
 
+export type UserRole = 'user' | 'organization' | 'recipient' | 'admin'
+
+export type CampaignStatus = 'pending' | 'approved' | 'rejected'
+
+export type PledgeKind = 'donation' | 'volunteer'
+
+export type PledgeStatus = 'pledged' | 'delivered'
+
 export interface CampaignDate {
   label: string
   urgent: boolean
@@ -21,6 +29,12 @@ export interface Campaign {
   organization: string
   action: { label: string; href: string }
   createdAt: string
+  status: CampaignStatus
+  reviewNote: string
+  createdBy: number | null
+  ownerName?: string
+  ownerEmail?: string
+  ownerOrganization?: string
 }
 
 export interface User {
@@ -28,6 +42,41 @@ export interface User {
   name: string
   email: string
   organization: string
+  role: UserRole
+}
+
+export interface Pledge {
+  id: number
+  campaignId: number
+  campaignTitle: string
+  organization: string
+  campaignStatus: CampaignStatus
+  donorName: string
+  donorEmail: string
+  kind: PledgeKind
+  amount: number | null
+  message: string
+  status: PledgeStatus
+  recipientId: number | null
+  recipientName: string | null
+  recipientEmail: string | null
+  createdAt: string
+  deliveredAt: string | null
+}
+
+export interface RecipientOption {
+  id: number
+  name: string
+  email: string
+}
+
+export interface AdminUser {
+  id: number
+  name: string
+  email: string
+  organization: string
+  role: UserRole
+  createdAt: string
 }
 
 export interface SessionResponse {
@@ -40,4 +89,20 @@ export interface CampaignsResponse {
 
 export interface CampaignResponse {
   campaign: Campaign
+}
+
+export interface PledgesResponse {
+  pledges: Pledge[]
+}
+
+export interface PledgeResponse {
+  pledge: Pledge
+}
+
+export interface RecipientsResponse {
+  recipients: RecipientOption[]
+}
+
+export interface AdminUsersResponse {
+  users: AdminUser[]
 }

@@ -23,7 +23,7 @@ export function SiteHeader() {
     setLoggingOut(true)
     try {
       await logout()
-      if (pathname.startsWith('/open-call')) navigate('/')
+      if (pathname.startsWith('/open-call') || pathname === '/account') navigate('/')
     } finally {
       setLoggingOut(false)
     }
@@ -68,16 +68,35 @@ export function SiteHeader() {
         <div className="flex items-center gap-1.5 sm:gap-2">
           {user ? (
             <>
-              <span className="hidden text-[13px] text-ink-soft lg:inline">
-                Hello,{' '}
-                <span className="font-medium text-ink">{user.name.split(' ')[0]}</span>
-              </span>
               <Link
-                to="/open-call"
-                className="inline-flex rounded-[2px] bg-pine px-3.5 py-2 text-[13px] font-semibold text-paper transition-colors hover:bg-pine-deep"
+                to="/account"
+                className="hidden rounded-[2px] text-[13px] text-ink-soft transition-colors hover:text-ink lg:inline"
               >
-                Open a call
+                Hello,{' '}
+                <span className="font-medium text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-ink">
+                  {user.name.split(' ')[0]}
+                </span>
               </Link>
+              {user.role !== 'admin' && (
+                <Link
+                  to="/dashboard"
+                  className="rounded-[2px] px-2 py-2 text-[13px] text-ink-soft transition-colors hover:text-ink"
+                >
+                  {user.role === 'organization'
+                    ? 'My calls'
+                    : user.role === 'recipient'
+                      ? 'Aid received'
+                      : 'My pledges'}
+                </Link>
+              )}
+              {user.role === 'organization' && (
+                <Link
+                  to="/open-call"
+                  className="inline-flex rounded-[2px] bg-pine px-3.5 py-2 text-[13px] font-semibold text-paper transition-colors hover:bg-pine-deep"
+                >
+                  Open a call
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handleLogout}

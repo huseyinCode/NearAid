@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { CardView } from '../components/CardView'
 import { ApiError, api } from '../lib/api'
@@ -15,13 +15,13 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from '../lib/campaignMeta'
+import { ROLE_LABELS } from '../lib/pledges'
 import type { CampaignCategory, CampaignResponse } from '../types'
 
 const LIMITS = { title: 90, summary: 400, details: 1200, location: 60, organization: 80 }
 
 export function NewCampaignPage() {
   const { user } = useAuth()
-  const navigate = useNavigate()
   const alertRef = useRef<HTMLDivElement>(null)
 
   const [category, setCategory] = useState<CampaignCategory>('Campaign')
@@ -33,11 +33,17 @@ export function NewCampaignPage() {
   const [deadline, setDeadline] = useState('')
   const [errors, setErrors] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
 
   // When the error list appears, move screen reader and keyboard focus to it.
   useEffect(() => {
     if (errors.length > 0) alertRef.current?.focus()
   }, [errors])
+
+  // The confirmation replaces the form on the same page; bring it into view.
+  useEffect(() => {
+    if (submitted) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [submitted])
 
   function validate(): string[] {
     const found: string[] = []
@@ -56,7 +62,7 @@ export function NewCampaignPage() {
 
     setSubmitting(true)
     try {
-      const data = await api<CampaignResponse>('/api/campaigns', {
+      await api<CampaignResponse>('/api/campaigns', {
         method: 'POST',
         body: {
           category,
@@ -68,11 +74,11 @@ export function NewCampaignPage() {
           deadline: deadline || null,
         },
       })
-      navigate(`/open-call/${data.campaign.id}`, { replace: true })
+      setSubmitted(true)
     } catch (err) {
       if (err instanceof ApiError && err.errors.length > 0) setErrors(err.errors)
       else if (err instanceof ApiError) setErrors([err.message])
-      else setErrors(['Could not publish the call. Please try again.'])
+      else setErrors(['Could not submit the call. Please try again.'])
     } finally {
       setSubmitting(false)
     }
@@ -102,6 +108,72 @@ export function NewCampaignPage() {
     </span>
   )
 
+  if (submitted) {
+    return (
+      <div className="mx-auto max-w-6xl px-5 pt-10 sm:px-8">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 rounded-[2px] text-[13px] text-ink-soft transition-colors hover:text-ink"
+        >
+          <span aria-hidden="true">←</span> Back to the board
+        </Link>
+        <div className="mt-8 max-w-2xl rounded-[3px] border border-line bg-card px-6 py-8 sm:px-9 sm:py-10">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
+            Submitted for confirmation
+          </p>
+          <h1 className="mt-3 font-display text-[clamp(2rem,4.4vw,3rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-ink">
+            Your call is waiting for review.
+          </h1>
+          <p className="mt-4 max-w-[52ch] text-[15px] leading-[1.7] text-ink-soft">
+            Thank you — your call has been sent to the admin team. It is not on
+            the board yet; once an admin confirms it, it will appear for
+            everyone.
+          </p>
+          <p className="mt-3 max-w-[52ch] text-[15px] leading-[1.7] text-ink-soft">
+            You can follow its status on your calls page.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-line pt-6">
+            <Link to="/account" className={primaryButtonClass}>
+              View your calls
+            </Link>
+            <Link to="/" className={secondaryButtonClass}>
+              Back to the board
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (user && user.role !== 'organization') {
+    return (
+      <div className="mx-auto max-w-6xl px-5 pt-10 sm:px-8">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 rounded-[2px] text-[13px] text-ink-soft transition-colors hover:text-ink"
+        >
+          <span aria-hidden="true">←</span> Back to the board
+        </Link>
+        <div className="mt-8 max-w-xl rounded-[3px] border border-line bg-card px-6 py-8 sm:px-8">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
+            {ROLE_LABELS[user.role]} account
+          </p>
+          <h1 className="mt-3 font-display text-[clamp(1.8rem,4vw,2.5rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-ink">
+            Only organization accounts can open a call.
+          </h1>
+          <p className="mt-4 max-w-[50ch] text-[15px] leading-[1.7] text-ink-soft">
+            Campaigns are provided by organization accounts, and every call is
+            reviewed by an admin before it appears on the board. Your dashboard
+            has the pages for your role.
+          </p>
+          <Link to="/dashboard" className={`${primaryButtonClass} mt-6`}>
+            Go to your dashboard
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-5 pt-10 sm:px-8">
       <Link
@@ -116,8 +188,9 @@ export function NewCampaignPage() {
           Open a new call
         </h1>
         <p className="mt-3 text-[15px] leading-[1.7] text-ink-soft">
-          Once published, what you write here is visible to everyone on the
-          board. The card on the right is exactly how it will look.
+          Once submitted, an admin reviews your call. Approved calls appear on
+          the board for everyone; the card on the right is exactly how it will
+          look.
         </p>
       </header>
 
@@ -130,7 +203,7 @@ export function NewCampaignPage() {
               role="alert"
               className="border border-brick/45 bg-brick/[0.06] px-4 py-3 text-[13px] leading-[1.6] text-brick focus-visible:outline-none"
             >
-              <p className="font-semibold">The call could not be published:</p>
+              <p className="font-semibold">The call could not be submitted:</p>
               <ul className="mt-1 list-disc pl-4">
                 {errors.map((message) => (
                   <li key={message}>{message}</li>
@@ -315,7 +388,7 @@ export function NewCampaignPage() {
 
           <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
             <button type="submit" disabled={submitting} className={primaryButtonClass}>
-              {submitting ? 'Publishing…' : 'Publish the call'}
+              {submitting ? 'Submitting…' : 'Submit for review'}
             </button>
             <Link to="/" className={secondaryButtonClass}>
               Cancel

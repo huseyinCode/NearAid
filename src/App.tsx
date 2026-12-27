@@ -1,9 +1,12 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth } from './components/RequireAuth'
 import { SiteLayout } from './components/SiteLayout'
+import { AccountPage } from './pages/AccountPage'
+import { AdminPage } from './pages/AdminPage'
 import { CampaignDetailPage } from './pages/CampaignDetailPage'
+import { DashboardPage } from './pages/DashboardPage'
 import { HomePage } from './pages/HomePage'
 import { HowItWorksPage } from './pages/HowItWorksPage'
 import { InstitutionsPage } from './pages/InstitutionsPage'
@@ -32,6 +35,7 @@ function ScrollManager() {
 
 export default function App() {
   return (
+    <>
     <BrowserRouter>
       <AuthProvider>
         <ScrollManager />
@@ -51,10 +55,29 @@ export default function App() {
                 </RequireAuth>
               }
             />
+            <Route
+              path="dashboard"
+              element={
+                <RequireAuth>
+                  <DashboardPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="account"
+              element={
+                <RequireAuth>
+                  <AccountPage />
+                </RequireAuth>
+              }
+            />
+
+            <Route path="admin" element={<AdminPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
       </AuthProvider>
     </BrowserRouter>
+    </>
   )
 }

@@ -2,6 +2,10 @@
 
 **Social Aid Platform** — a community aid board: React + TypeScript + Tailwind CSS front end, Express + SQLite (`node:sqlite`) back end.
 
+New to programming or to this repo? Read [`docs/CODE_EXPLAINED.md`](docs/CODE_EXPLAINED.md) — it explains every file, every term and the full request flow in plain language.
+
+Giving a talk about this project? The 7-minute slide deck is in [`presentation/`](presentation/README.md).
+
 ## Running
 
 You need two terminals (Node 22.5+; `node:sqlite` may print an experimental warning):

@@ -1,14 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api } from '../lib/api'
-import type { SessionResponse, User } from '../types'
+import type { SessionResponse, User, UserRole } from '../types'
+
+type SignupRole = Exclude<UserRole, 'admin'>
 
 interface RegisterInput {
   name: string
   email: string
   password: string
   organization?: string
+  role: SignupRole
 }
+
 
 interface AuthContextValue {
   user: User | null

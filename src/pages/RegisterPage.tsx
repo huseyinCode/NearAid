@@ -4,8 +4,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../lib/api'
 import { inputClass, labelClass, primaryButtonClass } from '../lib/campaignMeta'
+import { ROLE_DESCRIPTIONS } from '../lib/pledges'
+import type { UserRole } from '../types'
+
+type SignupRole = Exclude<UserRole, 'admin'>
 
 interface Fields {
+  role: SignupRole
   name: string
   organization: string
   email: string
@@ -17,9 +22,30 @@ type FieldErrors = Partial<Record<keyof Fields, string>>
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
+const ROLE_CHOICES: { value: SignupRole; label: string; text: string }[] = [
+  {
+    value: 'user',
+    label: 'User',
+    text: 'Donate to campaigns or join to help with them.',
+  },
+  {
+    value: 'organization',
+    label: 'Organization',
+    text: 'Provide campaigns and deliver aid to recipients.',
+  },
+  {
+    value: 'recipient',
+    label: 'Recipient',
+    text: 'Receive help or donations assigned by an organization or admin.',
+  },
+]
+
 function validate(fields: Fields): FieldErrors {
   const errors: FieldErrors = {}
   if (fields.name.trim().length < 2) errors.name = 'Enter your full name.'
+  if (fields.role === 'organization' && fields.organization.trim().length < 2) {
+    errors.organization = 'Enter the organization name (at least 2 characters).'
+  }
   if (!EMAIL_RE.test(fields.email.trim())) errors.email = 'Enter a valid email address.'
   if (fields.password.length < 8) errors.password = 'Password must be at least 8 characters.'
   if (fields.confirm !== fields.password) errors.confirm = 'Passwords do not match.'
@@ -35,6 +61,7 @@ export function RegisterPage() {
   const navigate = useNavigate()
 
   const [fields, setFields] = useState<Fields>({
+    role: 'user',
     name: '',
     organization: '',
     email: '',
@@ -45,7 +72,7 @@ export function RegisterPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  function update<K extends keyof Fields>(key: K, value: string) {
+  function update<K extends keyof Fields>(key: K, value: Fields[K]) {
     setFields((current) => ({ ...current, [key]: value }))
     if (errors[key]) setErrors((current) => ({ ...current, [key]: undefined }))
   }
@@ -61,12 +88,13 @@ export function RegisterPage() {
     setSubmitting(true)
     try {
       await register({
+        role: fields.role,
         name: fields.name.trim(),
         email: fields.email.trim(),
         password: fields.password,
         organization: fields.organization.trim(),
       })
-      navigate('/', { replace: true })
+      navigate('/dashboard', { replace: true })
     } catch (err) {
       setFormError(
         err instanceof ApiError ? err.message : 'Could not create the account. Please try again.',
@@ -93,8 +121,8 @@ export function RegisterPage() {
           Join the board.
         </h1>
         <p className="mt-4 max-w-[46ch] text-[15px] leading-[1.7] text-ink-soft">
-          Create your account and publish your first call. An organization name
-          is optional — individuals opening a volunteering call are welcome too.
+          Choose how you want to take part: donate or volunteer, publish
+          campaigns for an organization, or receive help as a recipient.
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-8 max-w-md space-y-5">
@@ -106,6 +134,56 @@ export function RegisterPage() {
               {formError}
             </div>
           )}
+
+          {/* Role */}
+          <fieldset>
+            <legend className={labelClass}>Account type</legend>
+            <div className="mt-2 space-y-2">
+              {ROLE_CHOICES.map((choice) => {
+                const active = fields.role === choice.value
+                return (
+                  <label key={choice.value} className="block cursor-pointer">
+                    <input
+                      type="radio"
+                      name="role"
+                      value={choice.value}
+                      checked={active}
+                      onChange={() => update('role', choice.value)}
+                      className="peer sr-only"
+                    />
+                    <span
+                      className={[
+                        'flex items-start gap-3 rounded-[2px] border px-4 py-3 transition-colors',
+                        active
+                          ? 'border-ink bg-card'
+                          : 'border-line bg-card/60 hover:border-ink/35',
+                        'peer-focus-visible:ring-2 peer-focus-visible:ring-pine peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-paper',
+                      ].join(' ')}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={[
+                          'mt-1 size-2.5 shrink-0 rounded-full border',
+                          active ? 'border-ink bg-ink' : 'border-ink/35 bg-transparent',
+                        ].join(' ')}
+                      />
+                      <span>
+                        <span className="block text-[13px] font-semibold text-ink">
+                          {choice.label}
+                        </span>
+                        <span className="mt-0.5 block text-[12px] leading-[1.55] text-ink-soft">
+                          {choice.text}
+                        </span>
+                      </span>
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
+            <p className="mt-2 text-[12px] leading-[1.6] text-ink-soft">
+              {ROLE_DESCRIPTIONS[fields.role]}
+            </p>
+          </fieldset>
 
           <div>
             <label htmlFor="name" className={labelClass}>
@@ -128,7 +206,9 @@ export function RegisterPage() {
           <div>
             <label htmlFor="organization" className={labelClass}>
               Organization or initiative{' '}
-              <span className="font-normal text-ink-soft">(optional)</span>
+              {fields.role !== 'organization' && (
+                <span className="font-normal text-ink-soft">(optional)</span>
+              )}
             </label>
             <input
               id="organization"
@@ -138,10 +218,15 @@ export function RegisterPage() {
               placeholder="e.g. Maple Street Solidarity Association"
               value={fields.organization}
               onChange={(event) => update('organization', event.target.value)}
-              className={inputClass}
+              aria-invalid={Boolean(errors.organization)}
+              aria-describedby={errors.organization ? 'organization-error' : undefined}
+              className={fieldClass(Boolean(errors.organization))}
             />
+            {fieldError('organization')}
             <p className="mt-1.5 text-[12px] text-ink-soft">
-              This is used as the organization name on new calls.
+              {fields.role === 'organization'
+                ? 'Shown as the organization name on the campaigns you submit.'
+                : 'Optional; only used if you later publish as an organization.'}
             </p>
           </div>
 
@@ -220,12 +305,21 @@ export function RegisterPage() {
 
       <aside className="flex flex-col justify-between gap-8 bg-pine p-8 text-paper sm:p-10">
         <p className="font-display text-[clamp(1.5rem,2.6vw,1.9rem)] font-semibold leading-[1.16] tracking-[-0.02em]">
-          Once you publish your call, you see straight away how the card looks.
+          One account, one role on the board.
         </p>
         <ul className="list-disc space-y-2.5 border-t border-paper/20 pl-4 text-[13px] leading-[1.6] text-paper/80 marker:text-paper/40">
-          <li>Pick a call type: campaign, urgent need or volunteering.</li>
-          <li>The title is clipped to two lines and the summary to three on the card.</li>
-          <li>If you leave the deadline empty the card reads “Ongoing”.</li>
+          <li>
+            <span className="font-semibold text-paper">User</span> - donate to campaigns or join to
+            help with them.
+          </li>
+          <li>
+            <span className="font-semibold text-paper">Organization</span> - provide campaigns; an
+            admin reviews each one before it is pinned to the board.
+          </li>
+          <li>
+            <span className="font-semibold text-paper">Recipient</span> - receive the help or
+            donations assigned by an organization or admin.
+          </li>
         </ul>
       </aside>
     </div>
